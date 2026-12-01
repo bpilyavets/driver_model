@@ -4,6 +4,13 @@ Team-only declarations write schema 2. Models with selectable hierarchies
 write [schema 3](#hierarchy-enabled-runs-bundle-schema-3). The loader reads
 schemas 1, 2 and 3.
 
+Hierarchy models published with 0.4.0 store the physical line column in
+`graph.hierarchy.line_source`. The reader exposes it as `graph.source.line`
+in memory and reproduces the original wire layout when verifying the model
+fingerprint. New declarations store `graph.source.line`. Existing catalogs
+and bundles can be read in place. Creating a new model version from a loaded
+declaration writes the current layout and gives it a new fingerprint.
+
 `export_run(result, new_directory)` writes a complete temporary directory
 and renames it into place only after all files succeed. Existing
 run directories are not overwritten. There are no pickle files or

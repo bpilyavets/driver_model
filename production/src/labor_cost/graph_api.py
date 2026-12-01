@@ -342,7 +342,7 @@ def analyze_graph(compiled, dataset, request):
             "employee_id",
             "employment_type",
             "team",
-            *(["line"] if graph.hierarchy and "line" in canonical else []),
+            *(["line"] if graph.source.line and "line" in canonical else []),
             "employment_type_count",
             "exposure",
             "base_pay_factor",

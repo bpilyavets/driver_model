@@ -109,6 +109,10 @@ class ModelSpec:
     missing_economics: str = "carry_observed"
     exposure_column: str | None = None
     graph: object | None = None
+    # Only a loaded 0.4.0 declaration reproduces the old fingerprint layout.
+    _legacy_line_layout: bool = dc_field(
+        default=False, init=False, repr=False, compare=False
+    )
 
     def __post_init__(self):
         """Retain an immutable collection of input declarations."""
@@ -117,19 +121,23 @@ class ModelSpec:
     def to_dict(self):
         """Serialize declarations without executable Python objects."""
         if self.graph is not None:
+            graph = self.graph.to_dict()
+            if self._legacy_line_layout:
+                graph["hierarchy"]["line_source"] = graph["source"].pop("line")
             return json.loads(
                 json.dumps(
                     {
                         "model_id": self.model_id,
                         "version": self.version,
                         "schema_version": 2,
-                        "graph": self.graph.to_dict(),
+                        "graph": graph,
                     },
                     allow_nan=False,
                 )
             )
         value = asdict(self)
         value.pop("graph")
+        value.pop("_legacy_line_layout")
         value["formula"] = self.formula.to_dict()
         return json.loads(json.dumps(value, allow_nan=False))
 
@@ -140,11 +148,14 @@ class ModelSpec:
         if value.get("schema_version") == 2:
             from .graph import ModelGraph
 
-            return cls(
+            model = cls(
                 value["model_id"],
                 value["version"],
                 graph=ModelGraph.from_dict(value["graph"]),
             )
+            if "line_source" in value["graph"].get("hierarchy", {}):
+                object.__setattr__(model, "_legacy_line_layout", True)
+            return model
         if "schema_version" in value:
             raise ValueError("Unsupported model schema version")
         value["inputs"] = tuple(InputSpec(**x) for x in value["inputs"])

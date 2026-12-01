@@ -76,8 +76,10 @@ def labor_cost_model(*, schema_version=1, line_source=None):
         graph = legacy_graph(model)
         if line_source is not None:
             graph = replace(
-                graph, hierarchy=OrganizationalHierarchy(line_source)
+                graph,
+                source=replace(graph.source, line=line_source),
+                hierarchy=OrganizationalHierarchy(),
             )
-            return ModelSpec("labor-cost", "2.1.0", graph=graph)
+            return ModelSpec("labor-cost", "2.2.0", graph=graph)
         return ModelSpec("labor-cost", "2.0.0", graph=graph)
     raise ValueError("Supported model schemas are 1 and 2")

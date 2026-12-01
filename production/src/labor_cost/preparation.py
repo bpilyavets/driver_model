@@ -220,7 +220,7 @@ def prepare_input(model, dataset, request, *, missing_team=None):
     }
     use_line = "line" in graph.resolve_order(request.hierarchy)
     if use_line:
-        required.add(graph.hierarchy.line_source)
+        required.add(schema.line)
     missing = required - set(raw.columns)
     if missing:
         raise ValueError(f"Missing source key columns: {sorted(missing)}")
@@ -269,7 +269,7 @@ def prepare_input(model, dataset, request, *, missing_team=None):
 
     identifiers = [schema.employee, schema.employment_type, schema.team]
     if use_line:
-        line = graph.hierarchy.line_source
+        line = schema.line
         identifiers.append(line)
         valid = (
             data[[schema.employee, line]]

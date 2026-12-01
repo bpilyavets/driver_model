@@ -130,7 +130,7 @@ def aligned_mean(expression, membership):
 
 @dataclass(frozen=True)
 class SourceSchema:
-    """Map the required row grain and optional categorical dimensions."""
+    """Map source keys, the optional organizational line and category axes."""
 
     employee: str = "employee_id"
     employment_type: str = "employment_type"
@@ -138,6 +138,7 @@ class SourceSchema:
     team: str = "team"
     exposure: str | None = None
     dimensions: tuple = ()
+    line: str | None = None
 
     def __post_init__(self):
         """Freeze dimension name/source pairs."""
@@ -284,11 +285,10 @@ class Game:
         object.__setattr__(self, "switches", tuple(self.switches))
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class OrganizationalHierarchy:
-    """Map line assignments and declare the supported outer factorizations."""
+    """Declare allowed orders and a default. Map line on SourceSchema."""
 
-    line_source: str
     orders: tuple = (("team",), ("line",), ("team", "line"), ("line", "team"))
     default: tuple = ("team",)
 
@@ -296,11 +296,6 @@ class OrganizationalHierarchy:
         """Normalize JSON declarations and reject unsupported orders."""
         orders = tuple(tuple(order) for order in self.orders)
         possible = {("team",), ("line",), ("team", "line"), ("line", "team")}
-        if (
-            not isinstance(self.line_source, str)
-            or not self.line_source.strip()
-        ):
-            raise ValueError("Hierarchy needs a line source column")
         if set(orders) - possible or len(set(orders)) != len(orders):
             raise ValueError("Invalid or duplicate organizational orders")
         if tuple(self.default) not in orders:
@@ -353,6 +348,8 @@ class ModelGraph:
     def to_dict(self):
         """Return the canonical declarative JSON payload."""
         data = asdict(self)
+        if self.source.line is None:
+            del data["source"]["line"]
         if self.hierarchy is None:
             del data["hierarchy"]
         for factor in data["factors"]:
@@ -368,7 +365,15 @@ class ModelGraph:
         """Restore declarations using a closed grammar."""
         data = dict(data)
         if "hierarchy" in data:
-            data["hierarchy"] = OrganizationalHierarchy(**data["hierarchy"])
+            hierarchy = dict(data["hierarchy"])
+            if "line_source" in hierarchy:
+                if "line" in data["source"]:
+                    raise ValueError("Line mapping supplied in both layouts")
+                line = hierarchy.pop("line_source")
+                if not isinstance(line, str) or not line.strip():
+                    raise ValueError("Invalid legacy line_source mapping")
+                data["source"] = {**data["source"], "line": line}
+            data["hierarchy"] = OrganizationalHierarchy(**hierarchy)
         data["source"] = SourceSchema(**data["source"])
         for key, constructor in (
             ("populations", Population),

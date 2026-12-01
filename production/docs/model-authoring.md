@@ -529,9 +529,35 @@ for code, policies and exception handling.
 
 Enable the built-in template with
 `labor_cost_model(schema_version=2, line_source="business_line")`.
-For a custom graph, set
-`hierarchy=OrganizationalHierarchy("business_line", orders=..., default=...)`
-on `ModelGraph`. The four supported orders are `("team",)`, `("line",)`,
+The hierarchy-enabled built-in template is model version 2.2.0.
+
+In library 0.5.0, custom graphs map physical columns on `SourceSchema`
+and declare the permitted analysis orders on `OrganizationalHierarchy`.
+
+```python
+# Before (0.4.0)
+source = SourceSchema(team="management_unit", dimensions={"grade": "grade"})
+hierarchy = OrganizationalHierarchy(line_source="business_line")
+
+# From 0.5.0
+source = SourceSchema(
+    team="management_unit", line="business_line", dimensions={"grade": "grade"}
+)
+hierarchy = OrganizationalHierarchy()
+```
+
+Pass `source` and `hierarchy` to `ModelGraph`. To restrict the available
+orders or choose a default, use keyword arguments, for example
+`OrganizationalHierarchy(orders=(("line",),), default=("line",))`.
+A mapping alone leaves the analysis team-only. A hierarchy permitting line
+requires a mapping at compilation. Team data is required for every order.
+When using an organizational line mapping, reserve the canonical name
+`line` for it. Existing team-only models can use `line` as an ordinary
+field or dimension when they omit the organizational mapping.
+Payroll factors, switches and games use the same declarations for both
+mapping layouts, including hours-weighted effective rates.
+
+The four supported orders are `("team",)`, `("line",)`,
 `("team", "line")` and `("line", "team")`. The default is team alone.
 Use the standard outer factors and organization/local games for this
 extension. Existing team-scoped payroll games become the economics at

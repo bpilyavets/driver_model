@@ -118,7 +118,13 @@ populations = (
 ```
 
 The default source keys are `employee_id`, `employment_type`, `period`,
-and `team`.
+and `team`. For data that includes a business line, add
+`line="business_line"` to this `SourceSchema` and pass
+`hierarchy=OrganizationalHierarchy()` to the graph in step 8. This
+also works with the effective-rate payroll in section 13. See the
+[authoring migration example](../docs/model-authoring.md#organizational-hierarchy-selection)
+for the old and new declaration layouts. Import `OrganizationalHierarchy`
+from `labor_cost`.
 
 In `dimensions={"grade": "grade"}`, the left-hand name is the model
 dimension; the right-hand name is its source column. If your source calls

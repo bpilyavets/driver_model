@@ -190,6 +190,14 @@ def compile_graph(graph):
         source_columns += (graph.source.exposure,)
     if not all(isinstance(x, str) and x.strip() for x in source_columns):
         raise ValueError("source: mappings need nonempty column names")
+    line = graph.source.line
+    if line is not None:
+        if not isinstance(line, str) or not line.strip():
+            raise ValueError("source.line must be a nonempty column name")
+        if "line" in fields or "line" in dict(graph.source.dimensions):
+            raise ValueError("source.line reserves the canonical line column")
+    elif graph.hierarchy and any("line" in o for o in graph.hierarchy.orders):
+        raise ValueError("Hierarchy orders using line require source.line")
     dimensions = {"team", "employment_type"}
     pairs = graph.source.dimensions
     if len(dict(pairs)) != len(pairs):
@@ -372,8 +380,6 @@ def compile_graph(graph):
             raise ValueError(
                 "A payroll driver reuses a hierarchy mix/scale ID"
             )
-        if "line" in fields or "line" in dict(pairs):
-            raise ValueError("Hierarchy reserves the canonical line column")
     visit(graph.team_game)
     if set(order) != set(games):
         raise ValueError("games: unused games must be removed or connected")

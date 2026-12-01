@@ -41,7 +41,7 @@ def pay_model():
         "pay",
         "1",
         graph=ModelGraph(
-            source=SourceSchema(),
+            source=SourceSchema(line="lane"),
             populations=(),
             fields=(FieldSpec("pay", "actual"),),
             row_costs=(RowCost("all", field("pay")),),
@@ -51,7 +51,7 @@ def pay_model():
             team_game="unit",
             organization=organization_game("unit"),
             local=local_game("unit"),
-            hierarchy=OrganizationalHierarchy("lane"),
+            hierarchy=OrganizationalHierarchy(),
         ),
     )
 
@@ -115,7 +115,7 @@ def exhaustive(vector_a, vector_b, evaluate):
     return result / len(orders)
 
 
-@pytest.mark.parametrize("order", OrganizationalHierarchy("lane").orders)
+@pytest.mark.parametrize("order", OrganizationalHierarchy().orders)
 def test_orders_and_full_parent_game(order, tmp_path):
     """Check observed endpoints, full root game and both portable views."""
     dataset = source(
@@ -341,7 +341,9 @@ def test_model_approved_choices_and_audited_missing_lines():
         model,
         graph=replace(
             model.graph,
-            hierarchy=OrganizationalHierarchy("lane", (("line",),), ("line",)),
+            hierarchy=OrganizationalHierarchy(
+                orders=(("line",),), default=("line",)
+            ),
         ),
     )
     data = source(((25, 25, 25, 25),) * 2, ((1, 2, 3, 4),) * 2)

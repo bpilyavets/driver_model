@@ -57,7 +57,7 @@ def adapt_graph(graph, frame, request):
     }
     order = graph.resolve_order(request.hierarchy)
     if "line" in order:
-        mapping["line"] = graph.hierarchy.line_source
+        mapping["line"] = schema.line
     missing = set(mapping.values()) - set(frame.columns)
     if missing:
         raise ValueError(f"Missing source key columns: {sorted(missing)}")
@@ -256,7 +256,7 @@ def _alignment(graph, frame, masks, periods):
                         "source_period": donor_period,
                         "source_team": donor.team,
                         **({"source_line": donor.line}
-                           if graph.hierarchy and "line" in frame else {}),
+                           if graph.source.line and "line" in frame else {}),
                         "method": "observed"
                         if actual
                         else "same_person_carry",

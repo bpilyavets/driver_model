@@ -345,7 +345,9 @@ contributions exclusively; local impacts do not substitute for them.
 ## Selectable team and line hierarchies
 
 A v2 model can opt into team, line, team → line, or line → team. A run
-chooses one declared order. With team first, organizational cost is total
+chooses one declared order. The source schema maps the team and optional
+line columns. The hierarchy declares allowed orders and a default.
+With team first, organizational cost is total
 exposure times the sum over teams of team share times blended team unit
 cost. That unit cost is the sum over lines of the conditional line share
 times the team–line unit cost. Reversing the order conditions team shares
