@@ -533,6 +533,8 @@ propagation multipliers yourself.
 model = ModelSpec(
     model_id="simple-payroll",
     version="1.0.0",
+    rtol=1e-10,  # Relative monetary tolerance (default)
+    atol=1e-6,   # Absolute monetary tolerance (default)
     graph=ModelGraph(
         source=source,
         populations=populations,
@@ -772,8 +774,8 @@ print(bridge[["label", "impact"]].round(6))
 np.testing.assert_allclose(
     bridge["impact"].sum(),
     407.0,
-    rtol=1e-10,
-    atol=1e-6,
+    rtol=model.rtol,
+    atol=model.atol,
 )
 ```
 

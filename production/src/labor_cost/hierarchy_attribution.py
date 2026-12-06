@@ -4,13 +4,12 @@ from time import perf_counter
 
 import pandas as pd
 
-from .engine.common import check
 from .graph import Switch
 from .graph_attribution import _exact, _flatten, economic_games
 from .hierarchy import cost_term, node_units, reconcile_nodes
 
 
-def term_game(inputs, index, audits, owner, term, game):
+def term_game(inputs, index, audits, owner, term, game, check):
     """Explain one additive term and measure its unit-cost multiplier."""
     switches = tuple(Switch(name) for name in inputs[0])
 
@@ -22,7 +21,7 @@ def term_game(inputs, index, audits, owner, term, game):
 
     def run(values, name):
         """Record exhaustive coalition evidence for the actual term game."""
-        result = _exact(*values, switches, evaluate)
+        result = _exact(*values, switches, evaluate, check)
         audits.append(
             {
                 "node_path": owner,
@@ -43,6 +42,7 @@ def term_game(inputs, index, audits, owner, term, game):
 
 def _node_games(plan, states, request, audits, cells, checks):
     """Run each economic, organizational and local game once."""
+    check = plan.tolerances.check
     graph = plan.graph
     nodes = [s["nodes"] for s in states]
     units = [node_units(plan, s) for s in states]
@@ -92,6 +92,7 @@ def _node_games(plan, states, request, audits, cells, checks):
                     path,
                     child,
                     "organization" if not path else "conditional_mix",
+                    check,
                 )
                 checks.append(
                     check(
@@ -103,7 +104,9 @@ def _node_games(plan, states, request, audits, cells, checks):
                 internal[path].append((child, impacts, multiplier))
         if path:
             inputs = [dict(scale=e, unit=u) for e, u in zip(exposure, unit)]
-            local[path] = term_game(inputs, 0, audits, path, path, "local")
+            local[path] = term_game(
+                inputs, 0, audits, path, path, "local", check
+            )
     summary = pd.DataFrame(summaries)
     endpoints = {
         r["node_path"]: (r["period_A_cost"], r["period_B_cost"])
@@ -255,7 +258,8 @@ def hierarchy_tables(plan, states, request, dataset, canonical):
     economics, internal, local, leaf_keys, summary, endpoints = _node_games(
         plan, states, request, audits, cells, checks
     )
-    reconcile_nodes(states, canonical, endpoints, checks)
+    check = plan.tolerances.check
+    reconcile_nodes(states, canonical, endpoints, checks, check)
     hierarchy = _render_hierarchy(
         plan.graph, order, dataset, endpoints, economics, internal, local
     )

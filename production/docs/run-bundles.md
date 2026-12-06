@@ -23,7 +23,9 @@ executable objects.
 - Compiled graph, factor declarations, scopes and game dependency order.
 - Dataset ID, version, full snapshot fingerprint and selected-period hash.
 - Periods, resolved exposure/completion policy, supplied references and
-  explicit estimator settings.
+  explicit estimator settings. Runs produced by 0.6.0 and later also record
+  the effective model tolerances in `settings.rtol` and `settings.atol`.
+  Historical models use `1e-10` and `1e-6` respectively.
 - Dependency versions and full-workflow elapsed time. Actual per-game
   method details are in the separate `coalition_audit` table.
 - Table names mapped to generated Parquet filenames, hashes, row counts,
@@ -59,7 +61,7 @@ without preparation metadata remain unchanged and readable.
 | `hierarchy` | Parent and leaf rows; do not sum both. |
 | `local_bridges/<team>` | Separate bridge for that team's own cost change. |
 | `team_summary` | Version-dependent team endpoints; see the schemas below. |
-| `validation` | Recorded numerical checks and maximum absolute errors; currently not a complete ledger of all executed checks. |
+| `validation` | Recorded numerical checks, maximum absolute errors and (from 0.6.0) applied `rtol` and `atol`. Some internal checks have no table row. |
 | `assumptions` | Inactive, copied and explicitly referenced economics, plus declared zero-weight rate completion. |
 | `coalition_audit` | Actual estimators, budgets, counts, seeds and runtime. |
 | `diagnostics/*` | State factors, aggregate-factor evidence, aligned inputs, profiles, matching/carry, exposure, fallbacks and game-local cell impacts. |

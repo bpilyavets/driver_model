@@ -132,7 +132,8 @@ def team_random_seed(random_seed, team):
 
 
 def permutation_game(
-    a, b, specs, engine, *, n_permutations=256, random_seed=0
+    a, b, specs, engine, *, n_permutations=256, random_seed=0,
+    check_cost=check,
 ):
     """Sample Shapley values of scalar or flat vector cost contributions.
 
@@ -148,6 +149,8 @@ def permutation_game(
         Positive number of antithetic forward/reverse cycles.
     random_seed : int
         Nonnegative reproducibility seed; caller RNG state is preserved.
+    check_cost : callable
+        Monetary reconciliation check for the producing model.
 
     Returns
     -------
@@ -192,8 +195,8 @@ def permutation_game(
         np.random.set_state(rng_state)
     cell_impacts = np.asarray(explanation.values[0]).reshape(n, -1)
     base_cells, end_cells = model(background)[0], model(np.ones((1, n)))[0]
-    check("Permutation base", explanation.base_values[0], base_cells)
-    check(
+    check_cost("Permutation base", explanation.base_values[0], base_cells)
+    check_cost(
         "Permutation cell efficiency",
         cell_impacts.sum(axis=0),
         end_cells - base_cells,
@@ -202,7 +205,7 @@ def permutation_game(
         cell_impacts.sum(axis=1), index=[d.name for d in specs], name="impact"
     )
     base, end = float(base_cells.sum()), float(end_cells.sum())
-    check("Permutation efficiency", impacts.sum(), end - base)
+    check_cost("Permutation efficiency", impacts.sum(), end - base)
     return dict(
         impacts=impacts,
         cell_impacts=cell_impacts,

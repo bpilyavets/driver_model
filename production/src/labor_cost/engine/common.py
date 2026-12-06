@@ -1,11 +1,11 @@
 """Common for the standalone workforce cost engine."""
 
-import numpy as np
+from ..tolerances import DEFAULT_TOLERANCES
 
-RTOL = 1e-10
+RTOL = DEFAULT_TOLERANCES.rtol
 
 
-ATOL = 1e-6
+ATOL = DEFAULT_TOLERANCES.atol
 
 
 PROB_ATOL = 1e-12
@@ -47,13 +47,7 @@ def check(name, actual, expected):
     """Assert numerical agreement and return a compact validation
     record.
     """
-    np.testing.assert_allclose(
-        actual, expected, rtol=RTOL, atol=ATOL, err_msg=name
-    )
-    error = float(
-        np.max(np.abs(np.asarray(actual) - np.asarray(expected)), initial=0)
-    )
-    return {"check": name, "maximum_absolute_error": error, "passed": True}
+    return DEFAULT_TOLERANCES.check(name, actual, expected)
 
 
 DIAGNOSTIC_COLUMNS = [

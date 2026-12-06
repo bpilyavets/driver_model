@@ -47,7 +47,7 @@ from .reporting import (
 )
 from .spec import DistributionSpec, InputSpec, ModelSpec, WorkforceStructure
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 __all__ = [
     "build_state",
     "Aggregate",

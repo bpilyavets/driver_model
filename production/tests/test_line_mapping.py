@@ -25,6 +25,7 @@ from labor_cost import (
     labor_cost_model,
     load_run,
     prepare_input,
+    report,
 )
 
 # Exported by the pre-migration engine at 690737e from synthetic payroll.
@@ -96,6 +97,15 @@ def test_saved_and_new_effective_rate_models(saved_model, order, tmp_path):
             )
         assert restored.manifest["model"] == wire
         assert restored.manifest["model_fingerprint"] == model.fingerprint
+
+
+def test_old_bundle_reports_default_tolerances(saved_model, tmp_path):
+    """Recover historical bounds from a bundle predating tolerance fields."""
+    restored = load_run(tmp_path / "run")
+    assert "rtol" not in restored.manifest["settings"]
+    metadata = report(restored, show=False).metadata
+    assert metadata["rtol"] == saved_model.spec.rtol == 1e-10
+    assert metadata["atol"] == saved_model.spec.atol == 1e-6
 
 
 def test_legacy_identity_verification(saved_model, tmp_path):

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from .expressions import monomials
 from .graph import Aggregate, ModelGraph
+from .tolerances import DEFAULT_TOLERANCES, CostTolerances
 
 UNITS = {
     "dimensionless": (0, 0, 0),
@@ -112,6 +113,7 @@ class GraphPlan:
 
     graph: ModelGraph
     order: tuple
+    tolerances: CostTolerances
 
     def inspect(self, *, hierarchy=None):
         """Inspect the effective hierarchy and games without running data."""
@@ -120,6 +122,8 @@ class GraphPlan:
             **({"effective_hierarchy": list(order)} if self.graph.hierarchy
                else {}),
             "schema_version": 2,
+            "rtol": self.tolerances.rtol,
+            "atol": self.tolerances.atol,
             "source_grain": "employee/employment_type/month",
             "graph": self.graph.to_dict(),
             "game_order": list(self.order),
@@ -136,7 +140,7 @@ class GraphPlan:
         }
 
 
-def compile_graph(graph):
+def compile_graph(graph, *, tolerances=DEFAULT_TOLERANCES):
     """Compile supported state and cost declarations into one graph plan.
 
     Parameters
@@ -144,6 +148,8 @@ def compile_graph(graph):
     graph : ModelGraph
         Closed, serializable declarations. Population coverage and source
         support are checked against data during state construction.
+    tolerances : CostTolerances
+        Bounds for monetary reconciliation throughout the compiled model.
 
     Returns
     -------
@@ -410,7 +416,7 @@ def compile_graph(graph):
             raise ValueError(f"game {game.name}: needs the team child family")
         if any(t != {graph.team_game: 1} for t in child_terms(game.formula)):
             raise ValueError(f"game {game.name}: require additive team costs")
-    return GraphPlan(graph, tuple(order))
+    return GraphPlan(graph, tuple(order), tolerances)
 
 
 def _validate_game(game, factors, fields, games, expected, outer=False):

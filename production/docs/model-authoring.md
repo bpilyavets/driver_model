@@ -28,6 +28,34 @@ mixing graph declarations with legacy `ModelSpec` options is rejected.
 players and game dependency order. `analyze` supplies period-specific
 states and evaluates the resulting games; there is no training stage.
 
+## Monetary reconciliation tolerances
+
+Set either or both keyword arguments on the model declaration. They apply
+to standalone state construction, analysis, and reports from the saved run.
+
+```python
+model = ModelSpec("payroll", "1.1.0", graph=graph, rtol=1e-8, atol=0.01)
+# The built-in factory accepts the same keywords for schema 1 and schema 2.
+template = labor_cost_model(schema_version=2, rtol=1e-8, atol=0.01)
+```
+
+The defaults are `rtol=1e-10` and `atol=1e-6`. Each must be a finite,
+nonnegative number. Zero disables that component of the bound.
+A comparison passes when
+`abs(actual - expected) <= atol + rtol * abs(expected)` for every value.
+With the settings above, an expected payroll of 1,000,000 allows a difference
+of 0.02 currency units. An expected impact of zero allows 0.01. The same
+absolute bound applies to each unit-cost game in currency per exposure.
+A larger tolerance therefore admits larger discrepancies in both source
+payroll and attribution. It changes acceptance only. Payroll and impacts
+use the original arithmetic, and probability checks retain their own bounds.
+
+The compiled model exposes both values through `inspect()`. Each new run
+records them in `result.metadata()["settings"]` and in `result.table("validation")`
+beside the maximum absolute error. Changing a tolerance changes the model
+fingerprint. When publishing the change, give the revision its own version.
+Historical models and bundles default to the original bounds.
+
 ## A complete independent example
 
 See [`examples/author_models.py`](../examples/author_models.py). Its

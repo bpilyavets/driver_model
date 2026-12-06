@@ -194,9 +194,11 @@ summary. Source result schemas and exported bundle formats do not change.
 Before plotting, the adapter checks required columns, finite amounts,
 currency units, leaf scope, consistent endpoints, driver totals against
 organizational leaves, and team endpoints against organization totals.
-Requested local bridges also reconcile to their team endpoints. Numerical
-tolerances remain `rtol=1e-10`, `atol=1e-6`; there is no intermediate rounding,
-rescaling or residual correction. Malformed/inconsistent bridges fail clearly.
+Requested local bridges also reconcile to their team endpoints. Reports and
+standalone plots read the producing model’s monetary tolerances from the run
+manifest, including after `load_run`. Older bundles use the historical defaults
+of `rtol=1e-10` and `atol=1e-6`. Amounts retain their original precision.
+Malformed or inconsistent bridges raise an error.
 
 Recorded failed validations remain visible in the report even if the
 chart's own arithmetic reconciles. Missing audit/status data is marked

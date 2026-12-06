@@ -17,6 +17,7 @@ from .engine.registry import (
 )
 from .expressions import monomials
 from .spec import InputSpec, ModelSpec, WorkforceStructure
+from .tolerances import CostTolerances
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,8 @@ class CompiledModel:
             "model_id": self.spec.model_id,
             "version": self.spec.version,
             "fingerprint": self.fingerprint,
+            "rtol": self.spec.rtol,
+            "atol": self.spec.atol,
             "formula": str(self.spec.formula),
             "structure": self.spec.to_dict()["structure"],
             "inputs": self.spec.to_dict()["inputs"],
@@ -285,6 +288,7 @@ def compile_model(spec):
         isinstance(v, str) and v.strip() for v in (spec.model_id, spec.version)
     ):
         raise ValueError("Model ID and version must be nonempty strings")
+    tolerances = CostTolerances(spec.rtol, spec.atol)
     if spec.graph is not None:
         from .graph_compile import compile_graph
 
@@ -302,7 +306,8 @@ def compile_model(spec):
                 "source exposure inside ModelGraph; legacy options would "
                 "otherwise be ignored"
             )
-        return CompiledModel(spec, (), (), compile_graph(spec.graph))
+        plan = compile_graph(spec.graph, tolerances=tolerances)
+        return CompiledModel(spec, (), (), plan)
     if not isinstance(spec.structure, WorkforceStructure):
         raise ValueError("Expected a WorkforceStructure declaration")
     if not all(isinstance(x, InputSpec) for x in spec.inputs):
@@ -495,5 +500,5 @@ def compile_model(spec):
     from .graph_compile import compile_graph
     from .graph_templates import legacy_graph
 
-    plan = compile_graph(legacy_graph(spec))
+    plan = compile_graph(legacy_graph(spec), tolerances=tolerances)
     return CompiledModel(spec, tuple(registry), terms, plan)

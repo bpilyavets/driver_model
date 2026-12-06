@@ -13,7 +13,6 @@ from .contracts import (
     frame_fingerprint,
     json_value,
 )
-from .engine.common import check
 from .engine.inputs import month_start
 from .graph_attribution import decompose_graph
 from .graph_cost import Profiles, Tensor, graph_cost
@@ -211,6 +210,7 @@ def analyze_graph(compiled, dataset, request):
     """
     started = perf_counter()
     graph = compiled.plan.graph
+    check = compiled.plan.tolerances.check
     periods = (month_start(request.period_a), month_start(request.period_b))
     frame = dataset.frame
     if graph.source.period not in frame:
@@ -329,7 +329,9 @@ def analyze_graph(compiled, dataset, request):
         {
             "source_snapshot": selected,
             "canonical_data": exported,
-            "validation": pd.DataFrame(validation),
+            "validation": pd.DataFrame(validation).assign(
+                rtol=compiled.spec.rtol, atol=compiled.spec.atol
+            ),
             "assumptions": diagnostic.pop("assumptions"),
         }
     )
@@ -364,6 +366,8 @@ def analyze_graph(compiled, dataset, request):
         },
         "periods": [p.isoformat() for p in periods],
         "settings": {
+            "rtol": compiled.spec.rtol,
+            "atol": compiled.spec.atol,
             "source_cost_column": request.source_cost_column,
             "exposure_column": request.exposure_column
             or graph.source.exposure,

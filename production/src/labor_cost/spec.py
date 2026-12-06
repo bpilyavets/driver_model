@@ -6,6 +6,7 @@ from dataclasses import field as dc_field
 from hashlib import sha256
 
 from .expressions import Expr
+from .tolerances import DEFAULT_TOLERANCES, CostTolerances
 
 
 @dataclass(frozen=True)
@@ -96,7 +97,8 @@ class ModelSpec:
 
     Models use the production employee-month-employment-type source grain.
     Completion and exposure defaults are explicit and can be recorded as
-    run overrides. New mathematical primitives require engine extensions.
+    run overrides. Keyword-only rtol and atol set the relative and absolute
+    bounds for cost reconciliation, including attribution and reporting.
     """
 
     model_id: str
@@ -109,14 +111,19 @@ class ModelSpec:
     missing_economics: str = "carry_observed"
     exposure_column: str | None = None
     graph: object | None = None
+    rtol: float = dc_field(default=DEFAULT_TOLERANCES.rtol, kw_only=True)
+    atol: float = dc_field(default=DEFAULT_TOLERANCES.atol, kw_only=True)
     # Only a loaded 0.4.0 declaration reproduces the old fingerprint layout.
     _legacy_line_layout: bool = dc_field(
         default=False, init=False, repr=False, compare=False
     )
 
     def __post_init__(self):
-        """Retain an immutable collection of input declarations."""
+        """Normalize input declarations and numerical tolerances."""
         object.__setattr__(self, "inputs", tuple(self.inputs))
+        tolerances = CostTolerances(self.rtol, self.atol)
+        object.__setattr__(self, "rtol", tolerances.rtol)
+        object.__setattr__(self, "atol", tolerances.atol)
 
     def to_dict(self):
         """Serialize declarations without executable Python objects."""
@@ -124,21 +131,22 @@ class ModelSpec:
             graph = self.graph.to_dict()
             if self._legacy_line_layout:
                 graph["hierarchy"]["line_source"] = graph["source"].pop("line")
-            return json.loads(
-                json.dumps(
-                    {
-                        "model_id": self.model_id,
-                        "version": self.version,
-                        "schema_version": 2,
-                        "graph": graph,
-                    },
-                    allow_nan=False,
-                )
-            )
-        value = asdict(self)
-        value.pop("graph")
-        value.pop("_legacy_line_layout")
-        value["formula"] = self.formula.to_dict()
+            value = {
+                "model_id": self.model_id,
+                "version": self.version,
+                "schema_version": 2,
+                "graph": graph,
+            }
+        else:
+            value = asdict(self)
+            value.pop("graph")
+            value.pop("_legacy_line_layout")
+            value["formula"] = self.formula.to_dict()
+        for name in ("rtol", "atol"):
+            if getattr(self, name) == getattr(DEFAULT_TOLERANCES, name):
+                value.pop(name, None)
+            else:
+                value[name] = getattr(self, name)
         return json.loads(json.dumps(value, allow_nan=False))
 
     @classmethod
@@ -152,6 +160,8 @@ class ModelSpec:
                 value["model_id"],
                 value["version"],
                 graph=ModelGraph.from_dict(value["graph"]),
+                rtol=value.get("rtol", DEFAULT_TOLERANCES.rtol),
+                atol=value.get("atol", DEFAULT_TOLERANCES.atol),
             )
             if "line_source" in value["graph"].get("hierarchy", {}):
                 object.__setattr__(model, "_legacy_line_layout", True)

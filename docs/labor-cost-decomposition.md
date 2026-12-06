@@ -1057,7 +1057,15 @@ Support shares are not uncertainty intervals.
 
 # 17. Validation and external regression tests
 
-Use rtol=1e-10 and atol=1e-6 for costs without intermediate rounding.
+The model declares the tolerances for monetary reconciliation. Defaults
+are `rtol=1e-10` and `atol=1e-6`. Compare each signed amount using
+`abs(actual - expected) <= atol + rtol * abs(expected)`, without
+intermediate rounding. Apply the same pair to totals, unit costs, game
+efficiency and parent replacement. The absolute bound takes the units of
+each comparison, including currency per exposure. Probability and membership
+normalization have independent bounds. The legacy dictionary API and
+notebook oracle use the historical defaults.
+
 Required checks include source/row/aggregate reconciliation at meaningful
 population, team and organization boundaries, game efficiency, parent
 replacement and both flattened views. The built-in template also requires

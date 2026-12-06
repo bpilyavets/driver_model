@@ -105,6 +105,11 @@ compiled = compile_model(model)
 print(compiled.inspect())
 ```
 
+Set monetary reconciliation tolerances when declaring the model, for example
+`labor_cost_model(schema_version=2, rtol=1e-8, atol=0.01)`. Custom
+`ModelSpec` declarations accept the same keywords. See
+[monetary reconciliation tolerances](docs/model-authoring.md#monetary-reconciliation-tolerances).
+
 For mathematical notation in Jupyter, use `render_model(model)` or
 `render_formula(expression)` while authoring. Both return a rich preview
 with a symbol legend. `Notation` overrides symbols without changing model

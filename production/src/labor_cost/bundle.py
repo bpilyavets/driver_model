@@ -124,8 +124,12 @@ def load_run(source):
     spec = ModelSpec.from_dict(manifest["model"])
     if spec.fingerprint != manifest["model_fingerprint"]:
         raise ValueError("Model specification fingerprint mismatch")
+    settings = manifest.get("settings", {})
+    for name in ("rtol", "atol"):
+        if name in settings and settings[name] != getattr(spec, name):
+            raise ValueError(f"Bundle {name} differs from model declaration")
     if manifest["bundle_version"] == 3:
-        order = manifest.get("settings", {}).get("hierarchy")
+        order = settings.get("hierarchy")
         if (spec.graph is None or spec.graph.hierarchy is None
                 or not isinstance(order, list)
                 or list(spec.graph.resolve_order(order)) !=

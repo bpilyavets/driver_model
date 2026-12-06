@@ -12,7 +12,6 @@ from .engine.attribution import (
     team_random_seed,
     validate_explainer_options,
 )
-from .engine.common import check
 from .graph_compile import refs
 from .graph_cost import (
     Tensor,
@@ -23,7 +22,7 @@ from .graph_cost import (
 )
 
 
-def _exact(a, b, switches, engine):
+def _exact(a, b, switches, engine, check):
     """Evaluate exact scalar/cell attribution with one shared coalition set."""
     import shap
 
@@ -152,7 +151,7 @@ def _engine(
     return cost
 
 
-def _run(game, a, b, engine, request, team, leaf):
+def _run(game, a, b, engine, request, team, leaf, check):
     """Run a selected leaf estimator, exact parents and exact multipliers."""
     switches = tuple(
         s
@@ -169,11 +168,12 @@ def _run(game, a, b, engine, request, team, leaf):
             b,
             switches,
             engine,
+            check_cost=check,
             n_permutations=request.n_permutations,
             random_seed=_seed(request.random_seed, game.name, team),
         )
     else:
-        result = _exact(a, b, switches, engine)
+        result = _exact(a, b, switches, engine, check)
     result["audit"]["aligned_cache_entries"] = len(engine.aligned_cache)
     result["multipliers"] = {}
     result["auxiliary"] = {}
@@ -182,7 +182,7 @@ def _run(game, a, b, engine, request, team, leaf):
             continue
         left, right = dict(a), dict(b)
         left[switch.name], right[switch.name] = 0.0, 1.0
-        auxiliary = _exact(left, right, switches, engine)
+        auxiliary = _exact(left, right, switches, engine, check)
         multiplier = float(auxiliary["impacts"][switch.name])
         delta = float(b[switch.name] or 0) - float(a[switch.name] or 0)
         check(
@@ -221,7 +221,10 @@ def economic_games(plan, states, request, team, games, audits, cell_rows):
             cells=leaf,
             fields=graph.fields,
         )
-        game_result = _run(game, left, right, engine, request, team, leaf)
+        game_result = _run(
+            game, left, right, engine, request, team, leaf,
+            plan.tolerances.check,
+        )
         results[name] = game_result
         _record_audits(audits, team, name, game_result)
         for i, switch_name in enumerate(game_result["impacts"].index):
@@ -246,6 +249,7 @@ def decompose_graph(plan, states, request, dataset):
         request.explainer, request.n_permutations, request.random_seed
     )
     graph = plan.graph
+    check = plan.tolerances.check
     a, b = states
     teams = tuple(a["teams"])
     games = {g.name: g for g in graph.games}
@@ -271,7 +275,9 @@ def decompose_graph(plan, states, request, dataset):
                 team_index=teams.index(team),
                 fields=graph.fields,
             )
-            game_result = _run(game, left, right, engine, request, team, False)
+            game_result = _run(
+                game, left, right, engine, request, team, False, check
+            )
             results[team][view] = game_result
             _record_audits(audits, team, view, game_result)
     hierarchy, summary = [], []

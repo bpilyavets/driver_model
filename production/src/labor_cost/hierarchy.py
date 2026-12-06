@@ -4,7 +4,6 @@ import json
 
 import numpy as np
 
-from .engine.common import check
 from .engine.inputs import month_start
 from .graph_cost import team_values
 
@@ -151,7 +150,7 @@ def node_units(plan, state):
     return units
 
 
-def reconcile_nodes(states, canonical, endpoints, checks):
+def reconcile_nodes(states, canonical, endpoints, checks, check):
     """Independently compare every node with actual rows and its children."""
     order = states[0]["hierarchy"]
     for idx, state in enumerate(states):

@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from .contracts import AnalysisResult
+from .tolerances import DEFAULT_TOLERANCES, CostTolerances
 
 _INCREASE = "#DC2626"
 _DECREASE = "#16A34A"
@@ -63,37 +64,6 @@ def _finite(frame, names, context):
             raise ValueError(f"{context}: {name} must contain finite numbers.")
 
 
-def _equal(actual, expected, context):
-    """Check presentation arithmetic with the analytical tolerances."""
-    if not np.allclose(actual, expected, rtol=1e-10, atol=1e-6):
-        raise ValueError(f"{context}: inconsistent amounts/reconciliation.")
-
-
-def _bridge(frame, scope, context, *, team=None):
-    """Validate a complete, signed currency leaf bridge and its endpoints."""
-    _columns(frame, ["driver", "label", "view", "leaf", "units", "team"],
-             context)
-    if frame.empty:
-        raise ValueError(f"{context}: a complete bridge must not be empty.")
-    _finite(frame, ["impact", *_ENDPOINTS], context)
-    if frame[["view", "leaf", "units"]].isna().any().any() or not (
-        frame.view.eq(scope).all() and frame.leaf.eq(True).all()
-        and frame.units.eq("currency").all()
-    ):
-        raise ValueError(f"{context}: expected {scope} currency leaves only.")
-    for column in ("driver", "label"):
-        if not frame[column].map(
-            lambda x: isinstance(x, str) and bool(x.strip())
-        ).all():
-            raise ValueError(f"{context}: {column} needs nonempty strings.")
-    if team is not None and not frame.team.eq(team).all():
-        raise ValueError(f"{context}: mixed or incorrect local team scope.")
-    endpoints = frame[_ENDPOINTS].iloc[0].to_numpy(dtype=float)
-    _equal(frame[_ENDPOINTS].to_numpy(dtype=float), endpoints, context)
-    _equal(frame.impact.sum(), endpoints[1] - endpoints[0], context)
-    return endpoints
-
-
 class _ReportData:
     """Adapt the portable v1/v2 table contract, without calculation imports."""
 
@@ -103,11 +73,16 @@ class _ReportData:
             raise TypeError("Pass an AnalysisResult, including from load_run.")
         self.result = result
         self.manifest = result.metadata()
+        model = self.manifest.get("model", {})
+        self.tolerances = CostTolerances(
+            model.get("rtol", DEFAULT_TOLERANCES.rtol),
+            model.get("atol", DEFAULT_TOLERANCES.atol),
+        )
         self.bridge = _table(result, "bridge")
         self.drivers = _table(result, "driver_bridge")
-        self.endpoints = _bridge(self.bridge, "organization", "bridge")
-        _equal(
-            _bridge(self.drivers, "organization", "driver_bridge"),
+        self.endpoints = self._endpoints(self.bridge, "organization", "bridge")
+        self.equal(
+            self._endpoints(self.drivers, "organization", "driver_bridge"),
             self.endpoints, "Organizational endpoints",
         )
         if self.drivers.driver.duplicated().any():
@@ -117,16 +92,16 @@ class _ReportData:
         summed = self.bridge.groupby("driver", sort=False).impact.sum()
         if set(summed.index) != set(self.drivers.driver):
             raise ValueError("driver_bridge: IDs differ from bridge leaves.")
-        _equal(summed.reindex(self.drivers.driver), self.drivers.impact,
-               "Driver totals versus organizational leaves")
+        self.equal(summed.reindex(self.drivers.driver), self.drivers.impact,
+                   "Driver totals versus organizational leaves")
         if "node_summary" in result.tables:
             self.nodes = _table(result, "node_summary")
             _finite(self.nodes, [*_ENDPOINTS, "cost_change"], "node_summary")
             if self.nodes.node_path.duplicated().any():
                 raise ValueError("Duplicate organizational node paths")
             top = self.nodes.loc[self.nodes.depth.eq(1)]
-            _equal(top[_ENDPOINTS].sum().to_numpy(), self.endpoints,
-                   "Node totals versus organizational endpoints")
+            self.equal(top[_ENDPOINTS].sum().to_numpy(), self.endpoints,
+                       "Node totals versus organizational endpoints")
             self.summary = top
             return
         summary = _table(result, "team_summary")
@@ -143,10 +118,14 @@ class _ReportData:
         ):
             raise ValueError("team_summary: expected unique named teams.")
         _finite(summary, [*_ENDPOINTS, "cost_change"], "team_summary")
-        _equal(summary.cost_change,
-               summary.period_B_cost - summary.period_A_cost, "Team changes")
-        _equal(summary[_ENDPOINTS].sum().to_numpy(dtype=float),
-               self.endpoints, "Team totals versus organizational endpoints")
+        self.equal(
+            summary.cost_change, summary.period_B_cost - summary.period_A_cost,
+            "Team changes",
+        )
+        self.equal(
+            summary[_ENDPOINTS].sum().to_numpy(dtype=float), self.endpoints,
+            "Team totals versus organizational endpoints",
+        )
         unknown = set(self.bridge.team.dropna()) - set(summary.team)
         if unknown:
             raise ValueError("bridge: team IDs absent from team_summary.")
@@ -167,9 +146,9 @@ class _ReportData:
         """Validate the independent local bridge against local endpoints."""
         self.teams([team])
         frame = _table(self.result, "local_bridges/" + team)
-        endpoints = _bridge(frame, "local", f"Local {team}", team=team)
+        endpoints = self._endpoints(frame, "local", f"Local {team}", team=team)
         expected = self.summary.loc[self.summary.team.eq(team), _ENDPOINTS]
-        _equal(endpoints, expected.iloc[0], f"Local {team} endpoints")
+        self.equal(endpoints, expected.iloc[0], f"Local {team} endpoints")
         return frame
 
     def driver_teams(self, driver, teams):
@@ -194,6 +173,48 @@ class _ReportData:
         })
         total = float(rows.impact.sum())
         return frame, total, bool(selected)
+
+    def equal(self, actual, expected, context):
+        """Check presentation arithmetic with the analytical tolerances."""
+        if not np.allclose(
+            actual, expected,
+            rtol=self.tolerances.rtol, atol=self.tolerances.atol,
+        ):
+            raise ValueError(
+                f"{context}: inconsistent amounts/reconciliation."
+            )
+
+    def _endpoints(self, frame, scope, context, *, team=None):
+        """Validate a signed currency leaf bridge and return its endpoints."""
+        _columns(frame, ["driver", "label", "view", "leaf", "units", "team"],
+                 context)
+        if frame.empty:
+            raise ValueError(
+                f"{context}: a complete bridge must not be empty."
+            )
+        _finite(frame, ["impact", *_ENDPOINTS], context)
+        if frame[["view", "leaf", "units"]].isna().any().any() or not (
+            frame.view.eq(scope).all() and frame.leaf.eq(True).all()
+            and frame.units.eq("currency").all()
+        ):
+            raise ValueError(
+                f"{context}: expected {scope} currency leaves only."
+            )
+        for column in ("driver", "label"):
+            if not frame[column].map(
+                lambda x: isinstance(x, str) and bool(x.strip())
+            ).all():
+                raise ValueError(
+                    f"{context}: {column} needs nonempty strings."
+                )
+        if team is not None and not frame.team.eq(team).all():
+            raise ValueError(
+                f"{context}: mixed or incorrect local team scope."
+            )
+        endpoints = frame[_ENDPOINTS].iloc[0].to_numpy(dtype=float)
+        self.equal(frame[_ENDPOINTS].to_numpy(dtype=float), endpoints, context)
+        self.equal(frame.impact.sum(), endpoints[1] - endpoints[0], context)
+        return endpoints
 
 
 def _label(value):
@@ -230,7 +251,7 @@ def _top_n(top_n):
         raise ValueError("top_n must be a positive integer or None.")
 
 
-def _chart_rows(frame, *, top_n=None, ranked=False):
+def _chart_rows(data, frame, *, top_n=None, ranked=False):
     """Copy driver totals and retain complete membership of condensed bars."""
     _top_n(top_n)
     rows = []
@@ -260,7 +281,8 @@ def _chart_rows(frame, *, top_n=None, ranked=False):
             "members": [member for row in rest for member in row["members"]],
         }]
     result = pd.DataFrame(rows)
-    _equal(result.impact.sum(), frame.impact.sum(), "Condensed driver totals")
+    data.equal(result.impact.sum(), frame.impact.sum(),
+               "Condensed driver totals")
     return result
 
 
@@ -315,7 +337,7 @@ def _waterfall(data, frame, title, currency_label, *, top_n=None):
     go = _plotly()
     currency_label = _currency(currency_label)
     endpoints = frame[_ENDPOINTS].iloc[0].to_numpy(dtype=float).tolist()
-    frame = _chart_rows(frame, top_n=top_n)
+    frame = _chart_rows(data, frame, top_n=top_n)
     periods = _periods(data)
     labels = [periods[0], *_chart_labels(frame), periods[1]]
     amounts = [endpoints[0], *frame.impact.tolist(), endpoints[1]]
@@ -362,7 +384,7 @@ def _impacts(data, frame, title, currency_label, *, top_n=None):
     go = _plotly()
     currency_label = _currency(currency_label)
     endpoints = frame[_ENDPOINTS].iloc[0].to_numpy(dtype=float).tolist()
-    frame = _chart_rows(frame, top_n=top_n, ranked=True)
+    frame = _chart_rows(data, frame, top_n=top_n, ranked=True)
     labels = _chart_labels(frame)
     wrapped = [textwrap.wrap(label, 34) for label in labels]
     custom, templates = _hover_data(frame, currency_label)
@@ -761,9 +783,13 @@ def report(
             "organization_contributions"
         ]
         local_frame = selection["local_bridge"]
-        local_endpoints = _bridge(local_frame, "local", f"Local {path}")
-        _equal(local_endpoints, selection["node_summary"][_ENDPOINTS].iloc[0],
-               "Local bridge versus observed node endpoints")
+        local_endpoints = data._endpoints(
+            local_frame, "local", f"Local {path}"
+        )
+        data.equal(
+            local_endpoints, selection["node_summary"][_ENDPOINTS].iloc[0],
+            "Local bridge versus observed node endpoints",
+        )
         figures["local/" + key] = plot(
             data, local_frame, f"Local payroll change: {path}", currency_label,
             top_n=top_n,
@@ -799,6 +825,7 @@ def report(
                   for k in ("model_id", "version")},
         "dataset": {k: data.manifest.get("dataset", {}).get(k, "Unavailable")
                     for k in ("id", "version")},
+        "rtol": data.tolerances.rtol, "atol": data.tolerances.atol,
         "currency_label": currency_label, "selected_teams": selected,
         **({"hierarchy": settings["hierarchy"]} if hierarchical else {}),
         "chart": chart, "top_n": top_n,

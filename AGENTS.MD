@@ -124,7 +124,8 @@ concurrent runs must use process isolation, not threads.
   versus exhaustive extrema. Reconciliation is not sampling accuracy.
 - Reconcile source, row and aggregate costs at meaningful population/team/
   organization boundaries and every hierarchy boundary, using
-  `rtol=1e-10`, `atol=1e-6`, without intermediate rounding. Preserve the
+  the model’s monetary tolerances (defaults `rtol=1e-10`, `atol=1e-6`)
+  without intermediate rounding. Preserve the
   outstanding population-reconciliation and audit-evidence requirements
   recorded in the gap register; current total-level checks are insufficient.
 - Keep assumptions, fallback support, matching/carry provenance and

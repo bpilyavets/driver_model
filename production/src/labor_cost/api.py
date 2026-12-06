@@ -129,7 +129,6 @@ def build_state(
     """
     import pandas as pd
 
-    from .engine.common import check
     from .engine.inputs import month_start
     from .graph_cost import graph_cost
     from .graph_states import adapt_graph, build_states
@@ -155,6 +154,7 @@ def build_state(
         dataset._validate_context(compiled, request, standalone=True)
     canonical, _ = adapt_graph(graph, rows, request)
     states, _ = build_states(compiled.plan, canonical, (month, month), request)
+    check = compiled.plan.tolerances.check
     state = states[0]
     state["_graph_state"] = True
     state["_model_fingerprint"] = compiled.fingerprint
@@ -166,7 +166,7 @@ def build_state(
             path: (cost_term(node["exposure"], 1., units[path]),)
             for path, node in state["nodes"].items()
         }
-        reconcile_nodes((state,), canonical, endpoints, [])
+        reconcile_nodes((state,), canonical, endpoints, [], check)
     check(
         "Standalone source cost",
         graph_cost(compiled.plan, state),
