@@ -12,6 +12,14 @@ requirements and template-specific rules are explicitly scoped there.
 The [gap register](docs/architecture-gaps.md) records outstanding runtime
 requirements; this package is progressing toward production readiness.
 
+## Руководства на русском языке
+
+- [Методология факторного анализа затрат на персонал](docs/METHODOLOGY_RU.md)
+  показывает на примере, как распределить изменение затрат между факторами
+  с помощью значений Шепли.
+- [Руководство аналитика](docs/ANALYST_GUIDE_RU.md) поможет собрать модель
+  в Python, сверить результаты, сравнить команды и опубликовать модель.
+
 ## Install and run
 
 For a hosted Jupyter environment that installs code from an internal

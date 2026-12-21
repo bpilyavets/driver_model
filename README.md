@@ -12,6 +12,14 @@ requirements; the [gap register](production/docs/architecture-gaps.md)
 records outstanding implementation requirements. Passing reconciliation
 alone does not establish correct model interpretation or release readiness.
 
+## Руководства на русском языке
+
+- [Методология факторного анализа затрат на персонал](production/docs/METHODOLOGY_RU.md)
+  показывает на примере, как распределить изменение затрат между факторами
+  с помощью значений Шепли.
+- [Руководство аналитика](production/docs/ANALYST_GUIDE_RU.md) поможет собрать модель
+  в Python, сверить результаты, сравнить команды и опубликовать модель.
+
 ## Start here
 
 - **Analysts:** [complete permanent/temporary walkthrough](production/examples/GUIDE.MD),
